@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Analytics - RetailQC{% endblock %}
+
+{% block content %}
+<section class="app-page">
+  <div class="container">
+    <div class="history-head">
+      <div>
+        <h1>Analytics</h1>
+        <p>Pass rates, common defects and how the two models compare.</p>
+      </div>
+      <div class="range" role="group" aria-label="Time range">
+        <button type="button" class="filter-btn" data-days="7">7 days</button>
+        <button type="button" class="filter-btn active" data-days="30">30 days</button>
+        <button type="button" class="filter-btn" data-days="90">90 days</button>
+      </div>
+    </div>
+
+    <div id="loading" class="skeleton" style="height:140px"></div>
+
+    <div id="empty" class="empty-state" hidden>
+      <h2>No inspections in this period</h2>
+      <p>Inspect a few products and the charts will fill in.</p>
+      <a class="btn btn-primary" href="{{ url_for('product.predict_page') }}">Inspect a product</a>
+    </div>
+
+    <div id="content" hidden>
+      <div class="kpi-grid" id="kpis"></div>
+      <div class="chart-grid">
+        <div class="chart-card span-2"><h3>Inspections per day</h3><p>Good and defective products, UTC days.</p><div class="chart" id="chDaily"></div></div>
+        <div class="chart-card"><h3>Verdicts</h3><p>Share of good and defective products.</p><div class="chart" id="chVerdict"></div></div>
+        <div class="chart-card"><h3>Quality score trend</h3><p>Average score per day, 0 to 100.</p><div class="chart" id="chScore"></div></div>
+        <div class="chart-card"><h3>Most common defects</h3><p>How often each defect was found.</p><div class="chart" id="chDefects"></div></div>
+        <div class="chart-card"><h3>Product categories</h3><p>What you inspect most.</p><div class="chart" id="chCats"></div></div>
+        <div class="chart-card"><h3>Condition grades</h3><p>A is like new, D is unfit for sale.</p><div class="chart" id="chGrades"></div></div>
+        <div class="chart-card"><h3>Risk levels</h3><p>Risk if sold as is.</p><div class="chart" id="chRisk"></div></div>
+        <div class="chart-card span-2"><h3>Recommended actions</h3><p>What the reports advised.</p><div class="chart" id="chActions"></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let days = 30, data = null;
+
+  function kpi(value, label, sub, opts) {
+    opts = opts || {};
+    const v = opts.count != null
+      ? '<span data-count="' + opts.count + '" data-decimals="' + (opts.dec || 0) + '" data-suffix="' + (opts.suffix || '') + '">0</span>'
+      : escapeHtml(value);
+    return '<div class="kpi"><div class="kpi-value">' + v + '</div><div class="kpi-label">' + escapeHtml(label) + '</div><div class="kpi-sub">' + escapeHtml(sub) + '</div></div>';
+  }
+
+  function render() {
+    if (!data) return;
+    const k = data.kpis, c = RQCharts.palette();
+    $('kpis').innerHTML =
+      kpi('', 'Inspections', k.good + ' good, ' + k.defective + ' defective', { count: k.total }) +
+      kpi('', 'Pass rate', 'Share of products judged good', { count: k.pass_rate, dec: 1, suffix: '%' }) +
+      (k.avg_quality != null ? kpi('', 'Average quality score', 'Out of 100', { count: k.avg_quality, dec: 1 }) : kpi('n/a', 'Average quality score', 'Needs Gemini reports')) +
+      kpi('', 'Average confidence', 'In the verdicts', { count: k.avg_confidence, dec: 1, suffix: '%' }) +
+      (k.agree_rate != null ? kpi('', 'Models agree', k.compared + ' photos judged by both', { count: k.agree_rate, dec: 1, suffix: '%' }) : kpi('n/a', 'Models agree', 'Train the CNN to enable')) +
+      kpi((k.avg_gemini_ms != null ? fmtMs(k.avg_gemini_ms) : 'n/a') + ' / ' + (k.avg_cnn_ms != null ? fmtMs(k.avg_cnn_ms) : 'n/a'), 'Speed per photo', 'Gemini / local CNN');
+    countUp($('kpis'));
+
+    RQCharts.stackedBars($('chDaily'), data.daily.labels, [
+      { name: 'Good', color: c.good, values: data.daily.good },
+      { name: 'Defective', color: c.bad, values: data.daily.defective }
+    ]);
+    RQCharts.donut($('chVerdict'), [{ label: 'Good', value: k.good, color: c.good }, { label: 'Defective', value: k.defective, color: c.bad }],
+      k.pass_rate != null ? Math.round(k.pass_rate) + '%' : '', 'pass rate');
+    RQCharts.line($('chScore'), data.daily.labels, data.daily.score, c.a1);
+    RQCharts.hbars($('chDefects'), data.defect_types, c.bad);
+    RQCharts.hbars($('chCats'), data.categories, c.a1);
+    const gradeColors = [c.good, c.a1, c.orange, c.bad];
+    RQCharts.hbars($('chGrades'), data.grades.map((g, i) => ({ label: g.label, value: g.value, color: gradeColors[i] })), c.a1);
+    RQCharts.donut($('chRisk'), data.risk.map((r, i) => ({ label: r.label, value: r.value, color: [c.good, c.warn, c.bad][i] })), String(data.risk.reduce((s, r) => s + r.value, 0) || ''), 'rated');
+    RQCharts.hbars($('chActions'), data.actions, c.a2);
+  }
+
+  async function load() {
+    $('loading').hidden = false; $('content').hidden = true; $('empty').hidden = true;
+    try {
+      const res = await apiFetch('/analytics/api/data?days=' + days);
+      data = await res.json();
+      if (!res.ok || !data.success) throw new Error('failed');
+    } catch (e) {
+      $('loading').hidden = true;
+      showToast('Could not load analytics. Refresh and try again.', 'error');
+      return;
+    }
+    $('loading').hidden = true;
+    if (!data.kpis.total) { $('empty').hidden = false; return; }
+    $('content').hidden = false;
+    render();
+  }
+
+  document.querySelectorAll('.range .filter-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.range .filter-btn').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      days = parseInt(b.dataset.days, 10);
+      load();
+    });
+  });
+  document.addEventListener('themechange', render);
+  let resizeTimer = null, lastWidth = window.innerWidth;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { if (window.innerWidth !== lastWidth) { lastWidth = window.innerWidth; render(); } }, 200);
+  });
+  load();
+})();
+</script>
+{% endblock %}

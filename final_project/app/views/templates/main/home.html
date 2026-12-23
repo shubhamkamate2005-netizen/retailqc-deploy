@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}RetailQC - Inspect every product from one photo{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <h1 class="hero-title">Inspect every product from a single photo.</h1>
+      <p class="hero-sub">Take or upload a photo. The AI names the product, marks the damage, scores its condition and writes the report, so nobody has to fill in a form.</p>
+      <div class="hero-actions">
+        {% if current_user.is_authenticated %}
+          <a class="btn btn-primary btn-lg" href="{{ url_for('product.predict_page') }}">Start inspecting</a>
+          <a class="btn btn-ghost btn-lg" href="{{ url_for('analytics.analytics_page') }}">See analytics</a>
+        {% else %}
+          <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Get started</a>
+          <a class="btn btn-ghost btn-lg" href="{{ url_for('auth.login') }}">Sign in</a>
+        {% endif %}
+      </div>
+      <div class="hero-facts">
+        <div><strong>Camera or upload</strong><span>Capture on the spot</span></div>
+        <div><strong>Batch mode</strong><span>Many photos at once</span></div>
+        <div><strong>PDF and CSV</strong><span>Reports you can share</span></div>
+      </div>
+    </div>
+
+    <div class="bench" aria-hidden="true">
+      <div class="ruler"></div>
+      <div class="bench-stage">
+        <div class="obj"></div>
+        <span class="obj-crack"></span>
+        <span class="bbox bbox-1"><i>1</i></span>
+        <span class="bbox bbox-2"><i>2</i></span>
+        <span class="scan-line"></span>
+        <div class="stamp stamp-bad">Defective<small>94.7%</small></div>
+      </div>
+      <div class="bench-foot"><strong>Wireless mouse</strong><span>Quality 38 of 100, grade D</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <h2>One photo in, a full inspection out</h2>
+      <p>Everything a store needs to decide what happens to a product, and a record of every decision.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Z"/><circle cx="8" cy="8" r="1.4"/></svg></div>
+        <h3>Names the product</h3>
+        <p>Brand, color, material and key features are read straight from the photo. There is nothing to type.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M9 12h6M12 9v6"/></svg></div>
+        <h3>Marks the damage</h3>
+        <p>Numbered boxes show where each defect is, with its severity and whether it is cosmetic, functional or a safety risk.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/></svg></div>
+        <h3>Scores the condition</h3>
+        <p>A quality score from 0 to 100, a grade from A to D, a risk level and clear next steps.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></div>
+        <h3>Gives a second opinion</h3>
+        <p>A local neural network checks the same photo and shows a heatmap of what it looked at. When the two disagree, you are told.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
+        <h3>Camera and batches</h3>
+        <p>Snap photos with your camera or drop in a whole batch and get one combined report.</p>
+      </article>
+      <article class="feature">
+        <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></div>
+        <h3>Reports and analytics</h3>
+        <p>Download a PDF per item, export your history as CSV, and watch pass rates and common defects over time.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-head">
+      <h2>How it works</h2>
+      <p>Three steps from photo to decision.</p>
+    </div>
+    <ol class="steps">
+      <li class="step"><span class="step-num">1</span><h3>Capture</h3><p>Take a photo with your camera or upload one or many. PNG, JPG, BMP and WEBP files up to 16 MB are supported.</p></li>
+      <li class="step"><span class="step-num">2</span><h3>Analyze</h3><p>The AI identifies the product, inspects its surfaces and structure, and a local CNN double-checks the verdict.</p></li>
+      <li class="step"><span class="step-num">3</span><h3>Decide</h3><p>You get a stamped verdict, a marked-up photo, a checklist and a recommended action, ready to save as PDF.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="cta-band">
+      <div>
+        <h2>Ready to inspect your first product?</h2>
+        <p>Create an account and run your first check in under a minute.</p>
+      </div>
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-primary btn-lg" href="{{ url_for('product.predict_page') }}">Start inspecting</a>
+      {% else %}
+        <a class="btn btn-primary btn-lg" href="{{ url_for('auth.register') }}">Create your account</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

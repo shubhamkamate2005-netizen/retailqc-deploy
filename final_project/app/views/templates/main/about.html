@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}About - RetailQC{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <h1 class="grad-text">About RetailQC</h1>
+    <p>An automated visual inspection tool that uses deep learning to check retail products for visible damage.</p>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container about-grid">
+    <article class="about-card glass wide">
+      <h2>Our mission</h2>
+      <p>Manual visual checks are slow, tiring and inconsistent. RetailQC gives every product the same careful look: upload a photo, get a clear verdict and keep a searchable record of every decision.</p>
+    </article>
+
+    <article class="about-card glass">
+      <h2>Tech stack</h2>
+      <ul class="check-list">
+        <li>Flask 3 for the web application and JSON APIs</li>
+        <li>Google Gemini vision model to name the product and write the inspection report</li>
+        <li>TensorFlow / Keras CNN, trained and evaluated in this project, with Grad-CAM heatmaps</li>
+        <li>Pillow, NumPy and OpenCV for image handling</li>
+        <li>SQLite with Flask-SQLAlchemy, plus Flask-Login for accounts</li>
+        <li>ReportLab for PDF reports and hand-written SVG charts for analytics</li>
+      </ul>
+    </article>
+
+    <article class="about-card glass">
+      <h2>How it works</h2>
+      <ol class="plain-list">
+        <li>You upload a product photo from the Predict page.</li>
+        <li>The server validates the file and resizes it to 224×224 RGB.</li>
+        <li>Gemini names the product and judges it, and the local CNN gives a second opinion.</li>
+        <li>The verdict, defect boxes and full report are saved to your history, ready to export.</li>
+      </ol>
+    </article>
+
+    <article class="about-card glass limits">
+      <h2>Limitations</h2>
+      <p>RetailQC analyzes <strong>visible external physical or electrical damage only</strong>: dents, scratches, cracks, broken parts and burn marks that can be seen in the photo.</p>
+      <p>It does <strong>not</strong> inspect internal circuitry or connections. A product that looks fine on the outside can still have an internal fault, and a good verdict is not a guarantee that a device works. Results also depend on photo quality, lighting and the data the model was trained on.</p>
+    </article>
+
+    <article class="about-card glass">
+      <h2>Model details</h2>
+      <dl class="spec-list">
+        <div><dt>Engine</dt><dd>Google Gemini vision model (default) or the local CNN, set in .env</dd></div>
+        <div><dt>Architecture</dt><dd>Convolutional neural network (3 conv blocks, dense head)</dd></div>
+        <div><dt>Input</dt><dd>224 × 224 RGB image, scaled to 0–1</dd></div>
+        <div><dt>Output</dt><dd>Binary: Good or Defective</dd></div>
+        <div><dt>Confidence</dt><dd>Probability of the predicted class</dd></div>
+        <div><dt>Severity</dt><dd>Minor, moderate or severe, based on confidence</dd></div>
+      </dl>
+    </article>
+  </div>
+</section>
+{% endblock %}

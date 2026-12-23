@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block title %}Inspect - RetailQC{% endblock %}
+
+{% block content %}
+<section class="app-page">
+  <div class="container">
+    <div class="app-head">
+      <h1>Inspect products</h1>
+      <p>Take or upload photos. The AI names each product, marks any damage and writes the report. There is nothing to type.</p>
+    </div>
+
+    {% if stats %}
+    <div class="stats-strip">
+      <div class="stat"><span class="stat-value" id="statTotal" data-count="{{ stats.total }}">{{ stats.total }}</span><span class="stat-label">Total inspections</span></div>
+      <div class="stat stat-good"><span class="stat-value" id="statGood" data-count="{{ stats.good }}">{{ stats.good }}</span><span class="stat-label">Good</span></div>
+      <div class="stat stat-bad"><span class="stat-value" id="statDefective" data-count="{{ stats.defective }}">{{ stats.defective }}</span><span class="stat-label">Defective</span></div>
+    </div>
+    {% endif %}
+
+    <div class="hl-scope">
+      <div class="predict-layout">
+        <!-- Photos -->
+        <div class="panel">
+          <h2>Photos</h2>
+          <form id="predictForm" novalidate>
+            <label class="dropzone" id="dropzone" for="imageInput">
+              <input id="imageInput" type="file" accept="image/*" multiple hidden>
+              <div>
+                <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+                <p class="dz-title">Drop photos here or click to browse</p>
+                <p class="dz-hint">PNG, JPG, BMP or WEBP, up to 16 MB each, up to 12 photos</p>
+              </div>
+            </label>
+            <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+
+            <div class="upload-tools">
+              <button type="button" class="btn btn-ghost btn-sm" id="cameraBtn">Use camera</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearBtn" hidden>Clear all</button>
+            </div>
+            <div class="picks" id="picks" hidden></div>
+
+            <button class="btn btn-primary btn-block btn-lg" id="analyzeBtn" type="submit" disabled><span class="btn-label">Analyze</span><span class="spinner" hidden></span></button>
+            <p class="form-note">A well-lit photo with the whole product in view gives the most accurate report.</p>
+          </form>
+        </div>
+
+        <!-- Result -->
+        <div class="panel" id="tablePanel">
+          <div class="table-empty" id="tableEmpty">
+            <div class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></div>
+            <h2 id="emptyTitle">Your result appears here</h2>
+            <p id="emptyText">Add a photo and select Analyze.</p>
+          </div>
+          <div id="tableResult" hidden></div>
+        </div>
+      </div>
+
+      <!-- Batch results -->
+      <section class="batch" id="batchSection" hidden>
+        <div class="batch-head">
+          <h2>Batch results</h2>
+          <div class="result-actions" style="margin-top:0">
+            <a class="btn btn-primary btn-sm" id="batchPdf" href="#">Download combined PDF</a>
+            <button type="button" class="btn btn-ghost btn-sm" id="batchClose">Hide</button>
+          </div>
+        </div>
+        <div class="batch-stats chips" id="batchStats"></div>
+        <div class="batch-table-wrap">
+          <table class="batch-table">
+            <thead><tr><th>Photo</th><th>Product</th><th>Verdict</th><th>Score</th><th>Grade</th><th>Recommended action</th><th></th></tr></thead>
+            <tbody id="batchBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Detailed report -->
+      <section class="report" id="report" hidden>
+        <div class="report-head">
+          <h2>Detailed analysis</h2>
+          <span class="source-tag" id="reportSource"></span>
+        </div>
+        <div class="report-grid" id="reportBody"></div>
+      </section>
+    </div>
+
+    <div class="recent" id="recentSection" {% if not recent %}hidden{% endif %}>
+      <div class="recent-head">
+        <h2>Recent inspections</h2>
+        <a href="{{ url_for('history.history_page') }}">See all history</a>
+      </div>
+      <ul class="recent-list" id="recentList">
+        {% for h in recent %}
+        <li class="recent-item">
+          <img src="{{ url_for('static', filename='uploads/' ~ h.filename) }}" alt="">
+          <div class="recent-info">
+            <strong>{{ h.product_name or 'Unspecified' }}</strong>
+            <time data-ts="{{ h.created_at.isoformat() }}Z"></time>
+          </div>
+          <span class="badge {{ 'badge-good' if h.prediction == 'Good' else 'badge-bad' }}">{{ h.prediction }} {{ '%.0f'|format(h.confidence * 100) }}%</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+
+<dialog class="cam-dialog" id="camDialog" aria-label="Camera">
+  <div class="cam-body">
+    <h2>Take photos</h2>
+    <div class="cam-video"><video id="camVideo" autoplay playsinline muted></video><div class="cam-flash" id="camFlash"></div></div>
+    <div class="cam-actions">
+      <span class="cam-count" id="camCount">Point the camera at the product.</span>
+      <button type="button" class="btn btn-ghost" id="camDone">Done</button>
+      <button type="button" class="btn btn-primary" id="camShot">Take photo</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const MAX_BYTES = 16 * 1024 * 1024, MAX_FILES = 12;
+  const ALLOWED = ['png', 'jpg', 'jpeg', 'bmp', 'webp'];
+  const STAGES = ['Identifying the product…', 'Inspecting surfaces…', 'Checking for damage…', 'Writing the report…'];
+
+  const $ = (id) => document.getElementById(id);
+  const form = $('predictForm'), dropzone = $('dropzone'), input = $('imageInput'), cameraInput = $('cameraInput');
+  const picks = $('picks'), btn = $('analyzeBtn'), btnLabel = btn.querySelector('.btn-label'), spinner = btn.querySelector('.spinner');
+  const clearBtn = $('clearBtn'), cameraBtn = $('cameraBtn');
+  const tableEmpty = $('tableEmpty'), tableResult = $('tableResult');
+  const camDialog = $('camDialog'), camVideo = $('camVideo');
+
+  let queue = [], uid = 0, running = false, stageTimer = null, stream = null, shots = 0;
+  const batchItems = {};
+
+  /* ---------------------------------------------------------- file queue */
+  function validate(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!ALLOWED.includes(ext)) return 'is not a PNG, JPG, BMP or WEBP image.';
+    if (file.size > MAX_BYTES) return 'is larger than 16 MB.';
+    return null;
+  }
+
+  function addFiles(list) {
+    Array.from(list).forEach(function (f) {
+      if (queue.length >= MAX_FILES) { showToast('You can analyze up to ' + MAX_FILES + ' photos at a time.', 'error'); return; }
+      const problem = validate(f);
+      if (problem) { showToast(f.name + ' ' + problem, 'error'); return; }
+      if (queue.some((q) => q.file.name === f.name && q.file.size === f.size && q.file.lastModified === f.lastModified)) return;
+      queue.push({ id: ++uid, file: f, url: URL.createObjectURL(f), state: 'ready', error: '' });
+    });
+    renderPicks();
+  }
+
+  function renderPicks() {
+    picks.hidden = queue.length === 0;
+    clearBtn.hidden = queue.length === 0 || running;
+    picks.innerHTML = queue.map(function (q) {
+      return '<div class="pick ' + q.state + '" data-id="' + q.id + '" title="' + escapeHtml(q.error || q.file.name) + '">' +
+        '<img src="' + q.url + '" alt="">' +
+        (q.state === 'working' ? '<span class="scan-line"></span><span class="pick-state">Analyzing</span>' : '') +
+        (q.state === 'error' ? '<span class="pick-state">Failed</span>' : '') +
+        (running ? '' : '<button type="button" class="pick-remove" aria-label="Remove photo">✕</button>') + '</div>';
+    }).join('');
+    btn.disabled = running || queue.length === 0;
+    if (!running) btnLabel.textContent = queue.length > 1 ? 'Analyze ' + queue.length + ' photos' : 'Analyze';
+  }
+
+  picks.addEventListener('click', function (e) {
+    const rm = e.target.closest('.pick-remove');
+    if (!rm || running) return;
+    const id = Number(rm.closest('.pick').getAttribute('data-id'));
+    const gone = queue.find((q) => q.id === id);
+    if (gone) URL.revokeObjectURL(gone.url);
+    queue = queue.filter((q) => q.id !== id);
+    renderPicks();
+  });
+  clearBtn.addEventListener('click', function () {
+    queue.forEach((q) => URL.revokeObjectURL(q.url));
+    queue = [];
+    renderPicks();
+  });
+
+  input.addEventListener('change', function () { addFiles(input.files || []); input.value = ''; });
+  cameraInput.addEventListener('change', function () { addFiles(cameraInput.files || []); cameraInput.value = ''; });
+  ['dragenter', 'dragover'].forEach((evt) => dropzone.addEventListener(evt, function (e) { e.preventDefault(); dropzone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach((evt) => dropzone.addEventListener(evt, function (e) { e.preventDefault(); dropzone.classList.remove('dragover'); }));
+  dropzone.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+  /* ---------------------------------------------------------- camera */
+  async function openCamera() {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext)) {
+      cameraInput.click();  // phones open their camera app; others open a file picker
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false
+      });
+    } catch (err) {
+      if (err && err.name === 'NotAllowedError') showToast('Camera access was blocked. Allow it in the address bar and try again.', 'error');
+      else if (err && err.name === 'NotFoundError') showToast('No camera was found on this device.', 'error');
+      else cameraInput.click();
+      return;
+    }
+    camVideo.srcObject = stream;
+    shots = 0;
+    $('camCount').textContent = 'Point the camera at the product.';
+    if (typeof camDialog.showModal === 'function') camDialog.showModal(); else camDialog.setAttribute('open', '');
+  }
+
+  function stopCamera() {
+    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+    camVideo.srcObject = null;
+  }
+  function closeCamera() {
+    if (typeof camDialog.close === 'function') camDialog.close(); else camDialog.removeAttribute('open');
+    stopCamera();
+  }
+
+  $('camShot').addEventListener('click', function () {
+    if (!camVideo.videoWidth) { showToast('The camera is still starting. Try again in a second.', 'error'); return; }
+    const canvas = document.createElement('canvas');
+    canvas.width = camVideo.videoWidth; canvas.height = camVideo.videoHeight;
+    canvas.getContext('2d').drawImage(camVideo, 0, 0);
+    canvas.toBlob(function (blob) {
+      if (!blob) { showToast('Could not capture the photo.', 'error'); return; }
+      addFiles([new File([blob], 'camera-' + Date.now() + '.jpg', { type: 'image/jpeg' })]);
+      shots += 1;
+      $('camCount').textContent = shots + (shots === 1 ? ' photo' : ' photos') + ' captured. Take more or press Done.';
+      const flash = $('camFlash'); flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    }, 'image/jpeg', 0.92);
+  });
+  $('camDone').addEventListener('click', closeCamera);
+  camDialog.addEventListener('close', stopCamera);
+  camDialog.addEventListener('click', function (e) { if (e.target === camDialog) closeCamera(); });
+  cameraBtn.addEventListener('click', openCamera);
+
+  /* ---------------------------------------------------------- analysis */
+  function setBusy(on, text) {
+    running = on;
+    spinner.hidden = !on;
+    clearInterval(stageTimer);
+    if (on && text === 'stages') {
+      let i = 0;
+      btnLabel.textContent = STAGES[0];
+      stageTimer = setInterval(function () { i = (i + 1) % STAGES.length; btnLabel.textContent = STAGES[i]; }, 1800);
+    } else if (on) {
+      btnLabel.textContent = text;
+    }
+  }
+
+  async function analyzeOne(q) {
+    const fd = new FormData();
+    fd.append('image', q.file);
+    const res = await apiFetch('/product/api/predict', { method: 'POST', body: fd });
+    const data = await res.json().catch(function () { return {}; });
+    if (res.ok && data.success) return data.result;
+    throw new Error(data.error || 'Analysis failed.');
+  }
+
+  async function run() {
+    const todo = queue.filter((q) => q.state !== 'working');
+    if (!todo.length || running) return;
+    const total = todo.length, results = [], failures = [];
+    renderPicks();
+    setBusy(true, total === 1 ? 'stages' : 'Analyzing 1 of ' + total + '…');
+
+    for (let i = 0; i < todo.length; i++) {
+      const q = todo[i];
+      q.state = 'working'; q.error = '';
+      if (total > 1) btnLabel.textContent = 'Analyzing ' + (i + 1) + ' of ' + total + '…';
+      renderPicks();
+      try {
+        results.push(await analyzeOne(q));
+        q.state = 'done';
+      } catch (err) {
+        q.state = 'error';
+        q.error = (err && err.message) || 'Could not reach the server.';
+        failures.push(q);
+      }
+    }
+
+    queue.filter((q) => q.state === 'done').forEach((q) => URL.revokeObjectURL(q.url));
+    queue = queue.filter((q) => q.state !== 'done');
+    setBusy(false);
+    renderPicks();
+
+    if (failures.length) showToast(failures.length + (failures.length === 1 ? ' photo' : ' photos') + ' failed: ' + failures[0].error, 'error');
+    if (!results.length) return;
+    results.forEach(addRecent);
+    refreshStats();
+    if (total === 1) showSingle(results[0]); else showBatch(results);
+    showToast(total === 1 ? 'Analysis complete.' : results.length + ' photos analyzed.', 'success');
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
+
+  /* ---------------------------------------------------------- results */
+  function showSingle(item) {
+    $('batchSection').hidden = true;
+    tableEmpty.hidden = true;
+    tableResult.hidden = false;
+    tableResult.className = 'result-enter';
+    tableResult.innerHTML =
+      '<div class="result-head">' + tagHtml(item) + '</div>' + viewerHtml(item) + factsHtml(item) +
+      '<div class="result-actions"><a class="btn btn-ghost btn-sm" href="/history/report/' + item.id + '.pdf">Download PDF</a>' +
+      '<button type="button" class="btn btn-ghost btn-sm" id="jumpBtn">Jump to the detailed analysis</button></div>';
+    bindViewer(tableResult); mountGauges(tableResult); mountBars(tableResult);
+    $('jumpBtn').addEventListener('click', () => $('report').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+
+    $('reportBody').innerHTML = reportHtml(item);
+    $('reportSource').textContent = (item.analysis && item.analysis.source) || item.source || '';
+    $('report').hidden = false;
+    if (window.matchMedia('(max-width: 1024px)').matches) tableResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function showBatch(items) {
+    $('report').hidden = true;
+    tableResult.hidden = true;
+    tableEmpty.hidden = false;
+    $('emptyTitle').textContent = 'Batch complete';
+    $('emptyText').textContent = 'Open any row below to see its full report.';
+
+    const good = items.filter((i) => i.prediction === 'Good').length;
+    const scores = items.map((i) => i.analysis && i.analysis.quality_score).filter((v) => typeof v === 'number');
+    const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+    $('batchStats').innerHTML =
+      '<span class="chip chip-soft">' + items.length + ' inspected</span>' +
+      '<span class="chip chip-soft">' + good + ' good</span><span class="chip chip-soft">' + (items.length - good) + ' defective</span>' +
+      '<span class="chip chip-soft">Pass rate ' + Math.round(good / items.length * 100) + '%</span>' +
+      (avg !== null ? '<span class="chip chip-soft">Average score ' + avg + '</span>' : '');
+    items.forEach((i) => { batchItems[i.id] = i; });
+    $('batchBody').innerHTML = items.map(function (i) {
+      const a = i.analysis || {}, ok = i.prediction === 'Good';
+      return '<tr><td><img class="thumb-sm" src="' + escapeHtml(i.image_url) + '" alt=""></td>' +
+        '<td>' + escapeHtml(i.product_name) + '</td>' +
+        '<td><span class="badge ' + (ok ? 'badge-good' : 'badge-bad') + '">' + i.prediction + '</span></td>' +
+        '<td>' + (typeof a.quality_score === 'number' ? a.quality_score : '') + '</td>' +
+        '<td>' + escapeHtml(a.condition_grade || '') + '</td>' +
+        '<td>' + escapeHtml(i.recommended_action || '') + '</td>' +
+        '<td><button type="button" class="btn btn-ghost btn-sm batch-view" data-id="' + i.id + '">View report</button></td></tr>';
+    }).join('');
+    $('batchPdf').href = '/history/report.pdf?ids=' + items.map((i) => i.id).join(',');
+    $('batchSection').hidden = false;
+    $('batchSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('batchBody').addEventListener('click', function (e) {
+    const b = e.target.closest('.batch-view');
+    if (b && batchItems[b.getAttribute('data-id')]) openReportDialog(batchItems[b.getAttribute('data-id')]);
+  });
+  $('batchClose').addEventListener('click', function () { $('batchSection').hidden = true; });
+
+  /* ---------------------------------------------------------- recent list and stats */
+  function addRecent(r) {
+    const list = $('recentList');
+    const li = document.createElement('li');
+    li.className = 'recent-item';
+    const ok = r.prediction === 'Good';
+    li.innerHTML = '<img src="' + escapeHtml(r.image_url) + '" alt="">' +
+      '<div class="recent-info"><strong>' + escapeHtml(r.product_name || 'Unspecified') + '</strong><time>' + escapeHtml(formatDate(r.created_at)) + '</time></div>' +
+      '<span class="badge ' + (ok ? 'badge-good' : 'badge-bad') + '">' + r.prediction + ' ' + Math.round(r.confidence) + '%</span>';
+    list.insertBefore(li, list.firstChild);
+    while (list.children.length > 5) list.removeChild(list.lastChild);
+    $('recentSection').hidden = false;
+  }
+
+  async function refreshStats() {
+    if (!$('statTotal')) return;
+    try {
+      const res = await apiFetch('/history/api/stats');
+      if (!res.ok) return;
+      const s = await res.json();
+      $('statTotal').textContent = s.total; $('statGood').textContent = s.good; $('statDefective').textContent = s.defective;
+    } catch (e) { /* optional */ }
+  }
+
+  renderPicks();
+})();
+</script>
+{% endblock %}

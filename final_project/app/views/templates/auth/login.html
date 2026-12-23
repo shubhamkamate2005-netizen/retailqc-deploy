@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Sign in - RetailQC{% endblock %}
+
+{% block content %}
+<section class="auth-wrap">
+  <div class="auth-card glass">
+    <div class="auth-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg></div>
+    <h1>Welcome Back</h1>
+    <p class="auth-sub">Sign in to inspect products and see your history.</p>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}<div class="notice">{{ messages[0] }}</div>{% endif %}
+    {% endwith %}
+    <div class="form-error" id="formError" role="alert" hidden></div>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="username">Username or email</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary btn-block" id="submitBtn" type="submit"><span class="btn-label">Sign in</span><span class="spinner" hidden></span></button>
+    </form>
+
+    <p class="auth-alt">New to RetailQC? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const form = document.getElementById('loginForm');
+  const errorBox = document.getElementById('formError');
+  const btn = document.getElementById('submitBtn');
+  const label = btn.querySelector('.btn-label');
+  const spinner = btn.querySelector('.spinner');
+
+  function setLoading(on) {
+    btn.disabled = on;
+    spinner.hidden = !on;
+    label.textContent = on ? 'Signing in…' : 'Sign in';
+  }
+  function showError(msg) { errorBox.textContent = msg; errorBox.hidden = false; }
+
+  function safeNext() {
+    const next = new URLSearchParams(window.location.search).get('next');
+    return next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
+  }
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    errorBox.hidden = true;
+    const username = form.username.value.trim();
+    const password = form.password.value;
+    if (!username || !password) { showError('Enter your username or email and your password.'); return; }
+
+    setLoading(true);
+    try {
+      const res = await apiFetch('/auth/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: username, password: password })
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (res.ok && data.success) {
+        window.location.href = safeNext();
+        return;
+      }
+      showError(data.error || 'Sign in failed. Try again.');
+    } catch (err) {
+      showError('Could not reach the server. Check your connection and try again.');
+    }
+    setLoading(false);
+  });
+})();
+</script>
+{% endblock %}
