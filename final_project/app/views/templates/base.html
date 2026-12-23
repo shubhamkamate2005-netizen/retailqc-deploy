@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="petrol">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}RetailQC - Visual product inspection{% endblock %}</title>
+  <script>(function(){try{var t=localStorage.getItem('rqc-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a class="logo" href="{{ url_for('home.home') }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+        RetailQC
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+      <nav class="nav-links" id="navLinks" aria-label="Main">
+        <a class="nav-link {% if request.endpoint == 'home.home' %}active{% endif %}" href="{{ url_for('home.home') }}">Home</a>
+        <a class="nav-link {% if request.endpoint == 'home.about' %}active{% endif %}" href="{{ url_for('home.about') }}">About</a>
+        {% if current_user.is_authenticated %}
+          <a class="nav-link {% if request.endpoint in ('product.predict_page', 'home.dashboard') %}active{% endif %}" href="{{ url_for('product.predict_page') }}">Inspect</a>
+          <a class="nav-link {% if request.endpoint == 'history.history_page' %}active{% endif %}" href="{{ url_for('history.history_page') }}">History</a>
+          <a class="nav-link {% if request.endpoint == 'analytics.analytics_page' %}active{% endif %}" href="{{ url_for('analytics.analytics_page') }}">Analytics</a>
+        {% endif %}
+        <span class="themes" role="group" aria-label="Color theme">
+          <button type="button" class="theme-dot" data-theme-btn="petrol" aria-label="Petrol theme" aria-pressed="false" style="--sw: linear-gradient(135deg, #0b2430 50%, #ffc83d 50%)"></button>
+          <button type="button" class="theme-dot" data-theme-btn="plum" aria-label="Plum theme" aria-pressed="false" style="--sw: linear-gradient(135deg, #22132f 50%, #ff8fb1 50%)"></button>
+          <button type="button" class="theme-dot" data-theme-btn="daylight" aria-label="Daylight theme" aria-pressed="false" style="--sw: linear-gradient(135deg, #f2f5f8 50%, #1656cc 50%)"></button>
+        </span>
+        {% if current_user.is_authenticated %}
+          <span class="user-badge" title="Signed in as {{ current_user.username }}"><span class="user-dot"></span>{{ current_user.username }}</span>
+          <button class="btn btn-logout" type="button" onclick="logout()">Logout</button>
+        {% else %}
+          <a class="btn btn-nav" href="{{ url_for('auth.login') }}">Login</a>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register') }}">Register</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main>{% block content %}{% endblock %}</main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+        RetailQC
+      </span>
+      <p>Checks visible external damage only. It cannot see inside a product.</p>
+      <p>&copy; {{ current_year }} RetailQC</p>
+    </div>
+  </footer>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

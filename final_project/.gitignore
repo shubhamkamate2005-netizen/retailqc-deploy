@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+.env
+instance/*.db
+app/views/static/uploads/*
+!app/views/static/uploads/.gitkeep
+app/models/saved_model/*.h5
+reports/
